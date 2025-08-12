@@ -1,6 +1,10 @@
 package br.com.ebueno.services
 
+import br.com.ebueno.data.vo.v1.PersonVO
+import br.com.ebueno.data.vo.v2.PersonVO as PersonVOV2
 import br.com.ebueno.exceptions.ResourceNotFoundException
+import br.com.ebueno.mapper.DozerMapper
+import br.com.ebueno.mapper.custom.PersonMapper
 import br.com.ebueno.model.Person
 import br.com.ebueno.repository.PersonRepository
 import org.springframework.beans.factory.annotation.Autowired
@@ -14,36 +18,49 @@ class PersonServices {
 
     @Autowired
     private lateinit var repository: PersonRepository
+
+    @Autowired
+    private lateinit var mapper: PersonMapper
+
     private val logger = Logger.getLogger(PersonServices::class.java.name)
 
-    fun findAll(): List<Person> {
+    fun findAll(): List<PersonVO> {
         logger.warn("Finding all people!")
 
-        return repository.findAll()
+        val persons = repository.findAll()
+        return DozerMapper.parseListObjects(persons, PersonVO::class.java)
     }
 
-    fun findById(id: Long): Person {
+    fun findById(id: Long): PersonVO {
         logger.warn("Finding one person")
 
-        return repository.findById(id)
+        var person = repository.findById(id)
             .orElseThrow { ResourceNotFoundException("Record not found!") }
+        return DozerMapper.parseObject(person, PersonVO::class.java)
     }
 
-    fun create(person: Person) : Person {
+    fun create(person: PersonVO) : PersonVO {
         logger.warn("Creating one person with name ${person.firstName}")
-        return repository.save(person)
+        var entity: Person = DozerMapper.parseObject(person, Person::class.java)
+        return DozerMapper.parseObject(repository.save(entity), PersonVO::class.java)
     }
 
-    fun update(person: Person) : Person {
-        logger.warn("Updating one person with id ${person.id}")
-        val person = repository.findById(person.id)
-            .orElseThrow { ResourceNotFoundException("Record not found!") }
-        person.firstName = person.firstName
-        person.lastName = person.lastName
-        person.adress = person.adress
-        person.gender = person.gender
+    fun createV2(person: PersonVOV2) : PersonVOV2 {
+        logger.warn("Creating one person with name ${person.firstName}")
+        var entity: Person = mapper.mapVOToEntity(person)
+        return mapper.mapEntityToVO(repository.save(entity))
+    }
 
-        return repository.save(person)
+    fun update(person: PersonVO) : PersonVO {
+        logger.warn("Updating one person with id ${person.id}")
+        val entity = repository.findById(person.id)
+            .orElseThrow { ResourceNotFoundException("Record not found!") }
+        entity.firstName = person.firstName
+        entity.lastName = person.lastName
+        entity.adress = person.adress
+        entity.gender = person.gender
+
+        return DozerMapper.parseObject(repository.save(entity), PersonVO::class.java)
     }
 
     fun delete(id: Long) {
